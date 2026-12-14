@@ -67,11 +67,11 @@ describe('provider registry (verified free tiers)', () => {
     expect(providerById('cerebras').freeStatus).toBe('paid-only');
     expect(providerById('huggingface').freeStatus).toBe('paid-only');
   });
-  it('Groq lists ONLY its free models (no Llama) with the 1000/day cap', () => {
+  it('Groq lists ONLY its free models (no Llama) with the 100/day cap', () => {
     const groq = providerById('groq');
     expect(groq.models).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
     expect(groq.models.join(' ')).not.toMatch(/llama/i);
-    expect(groq.dailyCap).toBe(1000);
+    expect(groq.dailyCap).toBe(100);
     expect(providerById('openrouter').dailyCap).toBe(50);
     expect(providerById('openrouter').defaultModel).toBe('openrouter/free');
     expect(providerById('gemini').dailyCap).toBeNull();
@@ -162,7 +162,7 @@ describe('generateRouted chain', () => {
     const bot = { ...nova, provider: 'groq' };
     const cfg = config({ providers: { groq: { apiKey: 'G' }, openrouter: { apiKey: 'O' } } }, { aiFallbackOrder: ['openrouter'] });
     const fetchImpl = routedFetch({ openrouter: openAiOk('capped-out fallback', { prompt_tokens: 2, completion_tokens: 2 }) });
-    const usageToday = { groq: { calls: 1000, errors: 0, promptTokens: 0, completionTokens: 0, exhaustedUntil: 0 } };
+    const usageToday = { groq: { calls: 100, errors: 0, promptTokens: 0, completionTokens: 0, exhaustedUntil: 0 } };
     const res = await generateRouted({ bot, context: { kind: 'post' }, config: cfg, fetchImpl, usageToday });
     expect(res.provider).toBe('openrouter');
     expect(fetchImpl).toHaveBeenCalledTimes(1);

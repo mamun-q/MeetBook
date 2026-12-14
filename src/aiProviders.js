@@ -71,7 +71,7 @@ export const AI_PROVIDERS = [
     baseUrl: 'https://api.groq.com/openai/v1',
     models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'],
     freeText: false, defaultModel: 'openai/gpt-oss-120b',
-    dailyCap: 1000, rpmNote: '30 requests/minute · 1,000 requests/day per free model (org-level).',
+    dailyCap: 100, rpmNote: '10 requests/minute · 100 requests/day per free model (org-level; from 14 Dec 2026).',
     freeStatus: 'free',
     blurb: 'Groq free plan — no card required. ONLY the models listed here are free; the Llama models are no longer on the free plan.'
   },
