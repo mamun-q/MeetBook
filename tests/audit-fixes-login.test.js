@@ -74,6 +74,13 @@ function submitLogin(password) {
 }
 
 beforeAll(async () => {
+  // Turnstile stub: explicit render immediately earns a token; reset
+  // re-earns one, like the real managed widget after an attempt.
+  let turnstileCb = null;
+  window.turnstile = {
+    render: (box, opts) => { turnstileCb = opts.callback; queueMicrotask(() => turnstileCb('test-captcha-token')); return 'widget-1'; },
+    reset: () => { if (turnstileCb) queueMicrotask(() => turnstileCb('test-captcha-token')); }
+  };
   document.body.innerHTML = '<div id="app"></div><div id="toast-root"></div>';
   window.location.hash = '#/login';
   await import('../src/main.js');
