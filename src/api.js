@@ -3599,28 +3599,29 @@ export async function uploadMessageFile(file) {
 // at the conversation; joining rides the join_via_invite() RPC, which
 // validates the code and adds only the caller (see the note in
 // joinConversationByCode for why a plain RLS update cannot do this).
+// Minting rides the create_conversation_invite() RPC since
+// 2026-12-17 (supabase/fix-invite-notification-2026-12-17.sql): codes
+// now expire after 30 days and are no longer readable by every
+// signed-in user, the code itself is minted server-side at 128 bits
+// (the old client genId code carried ~7 base36 random chars), and
+// rotating an expired code must move conversations.joinCode
+// code -> new code, which the participant UPDATE policy forbids —
+// only the SECURITY DEFINER RPC may. The RPC returns the current
+// code unchanged while it is still valid (one live link per group),
+// so the creator/admin path always asks the server; a plain
+// participant just reuses the mirrored code the UI already shows.
 export async function createConversationInvite(conversationId) {
   const user = me(); if (!user) throw new Error('Sign in first.');
   const conv = data().conversations.find((c) => c.id === conversationId);
   if (!conv?.isGroup || !conv.participants?.includes(user.id)) throw new Error('Conversation not found.');
-  if (conv.joinCode) return conv.joinCode;
-  const code = genId('inv');
   if (live) {
-    await sbInsert('invites', { id: code, conversationId, createdBy: user.id, createdAt: Date.now() });
+    if (conv.joinCode && conv.createdBy !== user.id && !isAdmin(user)) return conv.joinCode;
+    const code = await sbRpc('create_conversation_invite', { p_conversation_id: conversationId });
     patchRemoteConversation(conversationId, (c) => { c.joinCode = code; });
-    try {
-      await sbUpdate('conversations', conversationId, { joinCode: code });
-    } catch (err) {
-      // Roll the mirror back and drop the invite row: a mirror that
-      // KEEPS the code would make every retry return this same link
-      // forever, and an orphaned invite would outlive the failed
-      // pairing — a retry mints a fresh, consistent pair instead.
-      patchRemoteConversation(conversationId, (c) => { c.joinCode = ''; });
-      try { await sbDelete('invites', code); } catch { /* best-effort */ }
-      throw err;
-    }
     return code;
   }
+  if (conv.joinCode) return conv.joinCode;
+  const code = genId('inv');
   mutate((s) => { const c = s.conversations.find((x) => x.id === conversationId); if (c) c.joinCode = code; });
   return code;
 }
