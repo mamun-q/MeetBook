@@ -257,9 +257,46 @@ async function countAlbumPhotosSentInConv(bot, conversationId) {
   } catch { return 0; }
 }
 
+// Captcha-safe sign-in. GitHub Actions is ephemeral, so a persisted
+// refresh-token session cannot survive between runs (rotation would
+// also require rewriting a secret every run). Instead, when
+// SUPABASE_SERVICE_ROLE_KEY is present (GitHub Secret only — never in
+// frontend/chat), mint a magic-link token via the Admin API and
+// verifyOtp it on the normal publishable client: verifyOtp is
+// captcha-exempt and the resulting session is the Official account
+// itself, so every query still runs under the same RLS policies.
+// The service-role client is used ONLY for generateLink, never for
+// data access. Without the secret, password sign-in is used — that
+// works only while Supabase captcha is OFF and fails loudly after.
+async function signIn() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (serviceKey) {
+    const admin = createClient(DEFAULT_SUPABASE_CONFIG.url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+    const { data: link, error: linkError } =
+      await admin.auth.admin.generateLink({ type: 'magiclink', email });
+    if (linkError) throw linkError;
+    const tokenHash = link?.properties?.hashed_token;
+    if (!tokenHash) throw new Error('generateLink returned no hashed_token');
+    const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+    if (error) throw error;
+    console.log('Signed in via admin magic-link (captcha-exempt, RLS identity preserved).');
+    return data;
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    if (error.code === 'captcha_failed' || /captcha/i.test(error.message || '')) {
+      throw new Error('Captcha is ON and SUPABASE_SERVICE_ROLE_KEY secret is not set — ' +
+        'add it as a GitHub Actions secret so the runner can mint a magic-link session. (' + error.message + ')');
+    }
+    throw error;
+  }
+  return data;
+}
+
 async function main() {
-  const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-  if (signInError) throw signInError;
+  const signInData = await signIn();
   const meRow = await sbGet('users', signInData.user.id);
   const myRole = meRow ? String(meRow.role || '') : '';
   if (!['admin', 'superadmin'].includes(myRole)) {
