@@ -28,4 +28,5 @@ jobs:
           TZ: Asia/Dhaka
           RUNNER_EMAIL: ${{ secrets.RUNNER_EMAIL }}
           RUNNER_PASSWORD: ${{ secrets.RUNNER_PASSWORD }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node runner/run-cycle.mjs
