@@ -1379,6 +1379,7 @@ export function settingsView(d, meUser, prefs) {
         <button class="btn btn-ghost" data-act="change-password">${icon('mail')} ${t('sendResetEmail')}</button>
         <button class="btn btn-ghost settings-logout" data-act="logout">${icon('log-out')} ${t('logout')}</button>
       </div>
+      <div class="turnstile-box" data-turnstile></div>
     </div>
     <div class="card stack">
       <h3>${icon('inbox')} ${t('supportInbox')}</h3>

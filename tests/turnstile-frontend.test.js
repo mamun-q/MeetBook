@@ -12,9 +12,15 @@ describe('Turnstile frontend (Supabase captcha still OFF)', () => {
     expect(src).toContain('callback');
     expect(src).toContain('turnstile.reset');
   });
-  it('login + register forms carry a widget box', () => {
+  it('login + register + settings carry a widget box', () => {
     const views = read('../src/views.js');
-    expect(views.match(/data-turnstile/g)).toHaveLength(2);
+    expect(views.match(/data-turnstile/g)).toHaveLength(3);
+  });
+  it('logged-in settings change-password sends the token', () => {
+    const main = read('../src/main.js');
+    expect(main).toContain("case 'change-password': {");
+    expect(main).toContain('api.resetPassword(user.email, captchaToken)');
+    expect(main).toContain("route === 'settings') mountTurnstile(appEl)");
   });
   it('api passes captchaToken to signUp/signIn/reset, OAuth untouched', () => {
     const api = read('../src/api.js');

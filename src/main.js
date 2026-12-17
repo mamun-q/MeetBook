@@ -337,6 +337,10 @@ export function render() {
   // thread and then snapped — the visible "jump".
   if (route === 'messages') restoreThreadView();
 
+  // Settings carries a Turnstile box for the logged-in password-reset
+  // email (Supabase captcha will guard /recover once enabled).
+  if (firebaseReady && route === 'settings') mountTurnstile(appEl);
+
   maybeBrowserNotify(d, user);
 }
 
@@ -1727,7 +1731,14 @@ document.addEventListener('click', async (e) => {
       location.hash = '#/edit-profile';
       break;
     }
-    case 'change-password': await handle(api.resetPassword(user.email), firebaseReady ? t('resetEmailSent') : undefined); break;
+    case 'change-password': {
+      const captchaToken = getTurnstileToken();
+      if (firebaseReady && !captchaToken) { toast(TURNSTILE_MISSING_MSG, 'error'); break; }
+      try {
+        await handle(api.resetPassword(user.email, captchaToken), firebaseReady ? t('resetEmailSent') : undefined);
+      } finally { resetTurnstile(); }
+      break;
+    }
     case 'delete-account': if (await confirmModal('Delete your account?', 'Your profile and posts will be removed. This cannot be undone.')) { await handle(api.deleteAccount(), 'Account deleted.'); location.hash = '#/register'; } break;
     // ---- Super Admin user management (Pack A): every action goes
     // through a confirmation dialog with an optional reason, and the
