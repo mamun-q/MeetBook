@@ -10,6 +10,7 @@ import { providerById } from './aiProviders.js';
 import { cldImg } from './cloudinary.js';
 import * as V from './views.js';
 import { icon } from './icons.js';
+import { mountTurnstile, getTurnstileToken, resetTurnstile, TURNSTILE_MISSING_MSG } from './turnstile.js';
 
 // ------------------------------------------------------------- preferences
 const PREF_KEY = 'meetbook_prefs_v1';
@@ -236,6 +237,7 @@ export function render() {
       return;
     }
     appEl.innerHTML = V.authView(mode);
+    if (firebaseReady) mountTurnstile(appEl);
     return;
   }
 
@@ -1533,7 +1535,11 @@ document.addEventListener('click', async (e) => {
     case 'forgot': {
       const email = document.querySelector('#login-form input[name="email"]')?.value || user?.email || '';
       if (!email) { toast('Enter your email first, then tap Forgot password.', 'error'); break; }
-      await handle(api.resetPassword(email), 'Password reset email sent (check your inbox).');
+      const captchaToken = getTurnstileToken();
+      if (firebaseReady && !captchaToken) { toast(TURNSTILE_MISSING_MSG, 'error'); break; }
+      try {
+        await handle(api.resetPassword(email, captchaToken), 'Password reset email sent (check your inbox).');
+      } finally { resetTurnstile(); }
       break;
     }
     case 'like': await engage(api.toggleLike(postId), postId); break;
@@ -1949,18 +1955,28 @@ document.addEventListener('submit', async (e) => {
     return;
   }
   if (form.id === 'login-form') {
-    const r = await handle(api.login(String(fd.get('email')), String(fd.get('password'))), 'Welcome back!');
+    const captchaToken = getTurnstileToken();
+    if (firebaseReady && !captchaToken) { toast(TURNSTILE_MISSING_MSG, 'error'); return; }
+    let r;
+    try {
+      r = await handle(api.login(String(fd.get('email')), String(fd.get('password')), captchaToken), 'Welcome back!');
+    } finally { resetTurnstile(); }
     if (r) { location.hash = '#/'; render(); }
     return;
   }
   if (form.id === 'register-form') {
     const password = String(fd.get('password'));
     if (password !== String(fd.get('confirmPassword'))) { toast(t('passwordsDontMatch'), 'error'); return; }
-    const r = await handle(api.register({
-      name: String(fd.get('name')), username: String(fd.get('username')),
-      email: String(fd.get('email')), password,
-      dob: String(fd.get('dob') || ''), gender: String(fd.get('gender') || '')
-    }), 'Account created — welcome to MeetBook!');
+    const captchaToken = getTurnstileToken();
+    if (firebaseReady && !captchaToken) { toast(TURNSTILE_MISSING_MSG, 'error'); return; }
+    let r;
+    try {
+      r = await handle(api.register({
+        name: String(fd.get('name')), username: String(fd.get('username')),
+        email: String(fd.get('email')), password,
+        dob: String(fd.get('dob') || ''), gender: String(fd.get('gender') || ''), captchaToken
+      }), 'Account created — welcome to MeetBook!');
+    } finally { resetTurnstile(); }
     if (r) { location.hash = '#/'; render(); }
     return;
   }

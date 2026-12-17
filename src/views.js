@@ -70,6 +70,7 @@ export function authView(mode = 'login') {
       <form id="login-form" class="stack">
         <label>${t('email')}<input name="email" type="email" required autocomplete="username" placeholder="you@example.com" /></label>
         ${passwordFieldHtml({})}
+        <div class="turnstile-box" data-turnstile></div>
         <button class="btn btn-primary btn-block" type="submit">${t('login')}</button>
         <button class="btn btn-google btn-block" type="button" data-act="google-login">${GOOGLE_G_SVG} ${t('continueWithGoogle')}</button>
         <button class="link-btn center" type="button" data-act="forgot">${t('forgotPassword')}</button>
@@ -92,6 +93,7 @@ export function authView(mode = 'login') {
             <option value="Prefer not to say">${t('genderPreferNot')}</option>
           </select>
         </label>
+        <div class="turnstile-box" data-turnstile></div>
         <button class="btn btn-primary btn-block" type="submit">${t('register')}</button>
         <button class="btn btn-google btn-block" type="button" data-act="google-login">${GOOGLE_G_SVG} ${t('continueWithGoogle')}</button>
         <p class="muted small center">By registering you agree to our <a href="#/terms">Terms</a> and <a href="#/privacy">Privacy Policy</a>.</p>

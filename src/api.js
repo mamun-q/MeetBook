@@ -313,7 +313,7 @@ function blankRemote() {
 // -------------------------------------------------------------------------
 // AUTH
 // -------------------------------------------------------------------------
-export async function register({ name, username, email, password, dob = '', gender = '' }) {
+export async function register({ name, username, email, password, dob = '', gender = '', captchaToken = '' }) {
   const v = validateUsername(username);
   if (!v.ok) throw new Error(v.error);
   // Platform settings (Pack C): closed registration refuses new
@@ -337,7 +337,7 @@ export async function register({ name, username, email, password, dob = '', gend
     // plan imposed on admin deletions.)
     let authData;
     try {
-      const res = await supabase.auth.signUp({ email: email.trim(), password });
+      const res = await supabase.auth.signUp({ email: email.trim(), password, options: { captchaToken } });
       if (res.error) throw res.error;
       authData = res.data;
     } catch (err) {
@@ -392,11 +392,11 @@ export async function register({ name, username, email, password, dob = '', gend
   return created;
 }
 
-export async function login(email, password) {
+export async function login(email, password, captchaToken = '') {
   if (live) {
     let authData;
     try {
-      const res = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      const res = await supabase.auth.signInWithPassword({ email: email.trim(), password, options: { captchaToken } });
       if (res.error) throw res.error;
       authData = res.data;
     } catch (err) {
@@ -474,11 +474,11 @@ async function ensureAuthProfile(user) {
   } catch { /* best-effort — see header note */ }
 }
 
-export async function resetPassword(email) {
+export async function resetPassword(email, captchaToken = '') {
   if (live) {
     try {
       const redirectTo = typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined;
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo, captchaToken });
       if (error) throw error;
     } catch (err) {
       throw new Error(friendlySupabaseAuthError(err));
