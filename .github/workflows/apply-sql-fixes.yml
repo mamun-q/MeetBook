@@ -1,0 +1,39 @@
+name: Apply SQL fixes
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which fix file(s) to apply
+        type: choice
+        default: all
+        options: [all, meetbook, identity, addabook]
+permissions:
+  contents: read
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply SQL via Supabase Management API
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          python3 - <<'PY'
+          import json,os,pathlib,sys,urllib.error,urllib.request
+          token=os.environ.get("SUPABASE_ACCESS_TOKEN","").strip()
+          if not token:
+              print("::error::secret missing");sys.exit(1)
+          target=os.environ.get("TARGET","all")
+          jobs=[("meetbook","MeetBook","ouyuijpxhhvtnxnvavza","supabase/fix-admin-authorization-2026-12-18.min.sql"),("identity","Identity","ouyuijpxhhvtnxnvavza","supabase/fix-identity-site-messages-insert-pin-2026-12-18.min.sql"),("addabook","AddaBook","eowrjgdvdntnpgyamuxl","https://raw.githubusercontent.com/mamun-q/addabook/main/fix-security-stage3-admin-authz-2026-12-18.min.sql")]
+          for key,label,ref,source in [j for j in jobs if target=="all" or j[0]==target]:
+              sql=urllib.request.urlopen(source,timeout=60).read().decode() if source.startswith("https://") else pathlib.Path(source).read_text()
+              req=urllib.request.Request(f"https://api.supabase.com/v1/projects/{ref}/database/query",data=json.dumps({"query":sql}).encode(),method="POST",headers={"Authorization":f"Bearer {token}","Content-Type":"application/json"})
+              try:
+                  with urllib.request.urlopen(req,timeout=120) as r: status=r.status;r.read()
+              except urllib.error.HTTPError as e:
+                  print(f"::error::{label} FAIL HTTP {e.code}");print(e.read().decode()[:2000]);sys.exit(1)
+              print(f"{label}: PASS HTTP {status} ({len(sql.encode())} bytes)")
+          print("All selected SQL fixes applied.")
+          PY
