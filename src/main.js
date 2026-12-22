@@ -1124,6 +1124,7 @@ window.addEventListener('scroll', () => {
 // engage() completion, any toast (validation errors included), the
 // button leaving the DOM (re-render), or a 20s backstop.
 const busyBtns = new Set();
+const busyForms = new Set();
 function releaseBusy(btn) {
   if (!busyBtns.has(btn)) return;
   busyBtns.delete(btn);
@@ -1133,7 +1134,7 @@ function releaseBusy(btn) {
     btn.removeAttribute('aria-busy');
   }
 }
-function releaseAllBusy() { [...busyBtns].forEach(releaseBusy); }
+function releaseAllBusy() { [...busyBtns].forEach(releaseBusy); busyForms.forEach((form) => delete form.dataset.busy); busyForms.clear(); }
 function markBusy(btn) {
   if (!btn || btn.disabled || busyBtns.has(btn)) return false;
   btn.disabled = true;
@@ -1154,9 +1155,10 @@ document.addEventListener('submit', (e) => {
   const form = e.target;
   if (form.dataset.busy) { e.preventDefault(); e.stopPropagation(); return; }
   form.dataset.busy = '1';
+  busyForms.add(form);
   const btn = e.submitter || form.querySelector('button[type="submit"], button:not([type])');
   markBusy(btn);
-  const clear = () => { delete form.dataset.busy; if (btn) releaseBusy(btn); };
+  const clear = () => { delete form.dataset.busy; busyForms.delete(form); if (btn) releaseBusy(btn); };
   // Validation errors toast synchronously-ish; success paths toast or
   // re-render. Poll briefly for either, with the 20s backstop above.
   let ticks = 0;
