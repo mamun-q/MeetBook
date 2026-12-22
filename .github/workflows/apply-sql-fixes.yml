@@ -6,7 +6,7 @@ on:
         description: Which fix file(s) to apply
         type: choice
         default: all
-        options: [all, meetbook, identity, addabook]
+        options: [all, meetbook, identity, addabook, security-2026-12-22]
 permissions:
   contents: read
 jobs:
@@ -26,8 +26,8 @@ jobs:
           if not token:
               print("::error::secret missing");sys.exit(1)
           target=os.environ.get("TARGET","all")
-          jobs=[("meetbook","MeetBook","ouyuijpxhhvtnxnvavza","supabase/fix-admin-authorization-2026-12-18.min.sql"),("identity","Identity","ouyuijpxhhvtnxnvavza","supabase/fix-identity-site-messages-insert-pin-2026-12-18.min.sql"),("addabook","AddaBook","eowrjgdvdntnpgyamuxl","https://raw.githubusercontent.com/mamun-q/addabook/main/fix-security-stage3-admin-authz-2026-12-18.min.sql")]
-          for key,label,ref,source in [j for j in jobs if target=="all" or j[0]==target]:
+          jobs=[("meetbook","MeetBook","ouyuijpxhhvtnxnvavza","supabase/fix-admin-authorization-2026-12-18.min.sql"),("identity","Identity","ouyuijpxhhvtnxnvavza","supabase/fix-identity-site-messages-insert-pin-2026-12-18.min.sql"),("addabook","AddaBook","eowrjgdvdntnpgyamuxl","https://raw.githubusercontent.com/mamun-q/addabook/main/fix-security-stage3-admin-authz-2026-12-18.min.sql"),("security-2026-12-22","MeetBook security","ouyuijpxhhvtnxnvavza","supabase/security-fix-2026-12-22.sql"),("security-2026-12-22","AddaBook stage4","eowrjgdvdntnpgyamuxl","https://raw.githubusercontent.com/mamun-q/addabook/main/fix-security-stage4-2026-12-22.sql"),("security-2026-12-22","AddaBook stage5","eowrjgdvdntnpgyamuxl","https://raw.githubusercontent.com/mamun-q/addabook/main/fix-security-stage5-2026-12-22.sql")]
+          for key,label,ref,source in [j for j in jobs if (target=="all" and j[0]!="security-2026-12-22") or j[0]==target]:
               sql=urllib.request.urlopen(source,timeout=60).read().decode() if source.startswith("https://") else pathlib.Path(source).read_text()
               req=urllib.request.Request(f"https://api.supabase.com/v1/projects/{ref}/database/query",data=json.dumps({"query":sql}).encode(),method="POST",headers={"Authorization":f"Bearer {token}","Content-Type":"application/json"})
               try:
