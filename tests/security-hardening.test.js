@@ -91,3 +91,55 @@ describe('linkify stays escape-first', () => {
     expect(html).toContain('<span class="mention">@asha</span>');
   });
 });
+
+// --- Security audit 2026-12-22 -------------------------------------------
+import { validateImageFile, validateMessageFile } from '../src/cloudinary.js';
+import { mapsUrl } from '../src/utils.js';
+
+describe('upload validation (2026-12-22)', () => {
+  it('accepts ordinary phone photos, rejects SVG and oversize images', () => {
+    expect(validateImageFile({ name: 'a.jpg', type: 'image/jpeg', size: 500_000 })).toBe('');
+    expect(validateImageFile({ name: 'a.png', type: 'image/png', size: 500_000 })).toBe('');
+    expect(validateImageFile({ name: 'a.svg', type: 'image/svg+xml', size: 1000 })).not.toBe('');
+    // Type spoofed as PNG but named .svg still rejected.
+    expect(validateImageFile({ name: 'a.svg', type: 'image/png', size: 1000 })).not.toBe('');
+    expect(validateImageFile({ name: 'a.jpg', type: 'image/jpeg', size: 11 * 1024 * 1024 })).toMatch(/10 MB/);
+    expect(validateImageFile({ name: 'a.html', type: 'text/html', size: 1000 })).not.toBe('');
+  });
+
+  it('chat files: documents pass, active/executable types are blocked', () => {
+    expect(validateMessageFile({ name: 'notes.pdf', type: 'application/pdf', size: 1000 })).toBe('');
+    expect(validateMessageFile({ name: 'photo.jpg', type: 'image/jpeg', size: 1000 })).toBe('');
+    expect(validateMessageFile({ name: 'evil.html', type: 'text/html', size: 1000 })).not.toBe('');
+    expect(validateMessageFile({ name: 'evil.svg', type: 'image/svg+xml', size: 1000 })).not.toBe('');
+    expect(validateMessageFile({ name: 'app.apk', type: '', size: 1000 })).not.toBe('');
+    expect(validateMessageFile({ name: 'run.exe', type: '', size: 1000 })).not.toBe('');
+    expect(validateMessageFile({ name: 'big.zip', type: 'application/zip', size: 11 * 1024 * 1024 })).toMatch(/10 MB/);
+  });
+});
+
+describe('media URL + maps hardening (2026-12-22)', () => {
+  it('blocks active-content data: URLs and whitespace smuggling', () => {
+    expect(safeMediaUrl('data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==')).toBe('#');
+    expect(safeMediaUrl('data:image/svg+xml;base64,AAAA')).toBe('#');
+    expect(safeMediaUrl('data:audio/webm;base64,AAAA')).toBe('data:audio/webm;base64,AAAA');
+    expect(safeMediaUrl('java\tscript:alert(1)')).toBe('#');
+    expect(safeMediaUrl(' https://res.cloudinary.com/x.jpg')).toBe('#');
+  });
+
+  it('mapsUrl only emits finite in-range coordinates', () => {
+    expect(mapsUrl({ lat: 23.8103, lng: 90.4125 })).toBe('https://www.google.com/maps?q=23.8103,90.4125');
+    expect(mapsUrl({ lat: '23" onclick="alert(1)', lng: 90 })).toBe('#');
+    expect(mapsUrl({ lat: 999, lng: 90 })).toBe('#');
+    expect(mapsUrl(null)).toBe('#');
+  });
+});
+
+describe('crafted reaction values cannot inject HTML (2026-12-22 audit)', () => {
+  it('escapes a markup payload stored as a post reaction', () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    const html = postCardHtml({ ...basePost, reactions: { a1: evil } }, ctx);
+    expect(html).not.toContain('<img src=x onerror');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+});

@@ -114,7 +114,8 @@ describe('live bot runner (Spark)', () => {
     const actions = r.results.filter((x) => x.bot === 'Nova').map((x) => x.action);
     expect(actions).toContain('message');
     expect(actions).toContain('post');
-    expect(fetchFn.mock.calls[0][0]).toContain('key=TEST_KEY');
+    expect(fetchFn.mock.calls[0][0]).not.toContain('key=');
+    expect(fetchFn.mock.calls[0][1].headers['x-goog-api-key']).toBe('TEST_KEY');
 
     const botPosts = fake.all('posts').filter((p) => p.authorId === 'bot_nova');
     const botPost = botPosts[botPosts.length - 1]; // newest = this cycle's post (an older seeded bot post exists)

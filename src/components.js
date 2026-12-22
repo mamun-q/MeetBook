@@ -177,7 +177,9 @@ export function postCardHtml(post, ctx) {
   // top reaction emojis — never a misleading "0 likes" beside reactions
   // that exist. The whole stats row hides when there is nothing to show.
   const totalReactions = (post.likes?.length || 0) + Object.keys(post.reactions || {}).length;
-  const topEmojis = Object.entries(reactionCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([e]) => e).join('');
+  // Reaction values are attacker-controlled strings via direct PostgREST
+  // (RLS pins whose uid moved, not the value) — escape before rendering.
+  const topEmojis = Object.entries(reactionCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([e]) => escapeHtml(e)).join('');
   const commentTotal = (post.comments || []).reduce((n, c) => n + 1 + (c.replies || []).length, 0);
   const statsHtml = (totalReactions > 0 || commentTotal > 0 || (post.shares || 0) > 0) ? `
     <div class="post-stats muted small">

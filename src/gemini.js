@@ -136,9 +136,11 @@ async function attemptGeminiOnce({ key, model, prompt, doFetch, timeoutMs }) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const res = await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+    // Key in a header, never the URL query string: URLs end up in logs,
+    // error reports and browser history; headers do not.
+    const res = await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
       ...(controller ? { signal: controller.signal } : {})
     });

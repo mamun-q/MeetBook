@@ -12,7 +12,7 @@ import { uid as genId, validateUsername, extractMentions, normaliseGroup, normal
 import { generateTemplatePost, generateTemplateComment, templateBotMessageReply, decideBotAction, memoryFromConversation, normaliseBot, findBotReplyTargets, pickFriendRequestsToAccept, emptyBotCounters, counterDayKey, botCountersForDay, pickBotCommentTarget, pickBotReplyTarget, appendBotDecision, memoryFromActivity, isDuplicateBotText, isNearDuplicateBotText, threadContextText, freshTemplatePost, freshTemplateComment, ownCommentTexts, globalBotTotals, isOwnerUserId, wantsPhotoRequest, countAlbumPhotosSent, nextAlbumPhoto, pickPhotoCaption, sanitizeBotOutput, mergeBotCountersMax, botPostPacing, botCounterDeltas, applyBotCounterDeltas } from './botLogic.js';
 import { canAccessBotSecrets, botModel } from './gemini.js';
 import { providerById, resolveAiConfig, generateRouted, testProvider as testAiProvider, getLastRoutedFailure, resetLastRoutedFailure, anyProviderConfigured, dhakaDayKey, normaliseUsageMap, usageTotals, mergeUsageMapsMax } from './aiProviders.js';
-import { isCloudinaryConfigured, uploadToCloudinary, uploadFileToCloudinary } from './cloudinary.js';
+import { isCloudinaryConfigured, uploadToCloudinary, uploadFileToCloudinary, validateImageFile, validateMessageFile } from './cloudinary.js';
 
 // Live-mode switch: every `if (live)` branch below is the Supabase path,
 // every fall-through is the demo store — the same split the Firebase
@@ -1582,7 +1582,8 @@ export async function compressImageToDataUrl(file, maxBytes = 200 * 1024, maxDim
 
 export async function uploadImage(file, path) {
   if (!file) return '';
-  if (!String(file.type || '').startsWith('image/')) throw new Error('Please choose an image file.');
+  const imageError = validateImageFile(file);
+  if (imageError) throw new Error(imageError);
   // 1) Cloudinary first when configured (free tier): Cloudinary is the
   //    working hosted storage; the database then stores only the URL.
   if (isCloudinaryConfigured()) {
@@ -3577,8 +3578,8 @@ export async function setConversationMute(conversationId, durationMs) {
 // the free unsigned preset), with the small-file data-URL fallback the
 // photo pipeline used before Cloudinary. Hard cap 10 MB.
 export async function uploadMessageFile(file) {
-  if (!file) throw new Error('No file selected.');
-  if (file.size > 10 * 1024 * 1024) throw new Error('That file is over the 10 MB chat limit.');
+  const fileError = validateMessageFile(file);
+  if (fileError) throw new Error(fileError);
   const meta = { name: file.name || 'file', size: file.size, type: file.type || '' };
   if (isCloudinaryConfigured()) {
     try { return { ...meta, url: await uploadFileToCloudinary(file) }; } catch { /* fall through to the fallback */ }

@@ -1355,8 +1355,12 @@ export function nicknameFor(conv, userId, fallback = '') {
 }
 
 export function mapsUrl(location) {
-  if (!location) return '#';
-  return `https://www.google.com/maps?q=${location.lat},${location.lng}`;
+  // Coerce to finite, in-range numbers: a crafted synced doc must not be
+  // able to smuggle extra query/attribute content through lat/lng.
+  const lat = Number(location?.lat);
+  const lng = Number(location?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return '#';
+  return `https://www.google.com/maps?q=${lat},${lng}`;
 }
 
 // Media URL scheme allowlist for anything rendered into a src/href:
@@ -1365,7 +1369,16 @@ export function mapsUrl(location) {
 // does not stop scheme injection — it only escapes quotes.
 export function safeMediaUrl(u) {
   const s = String(u || '');
-  return /^(https?:|data:)/i.test(s) ? s : '#';
+  // Browsers strip tabs/newlines inside URLs before scheme parsing, so
+  // any whitespace/control character anywhere is a smuggling attempt
+  // (or a broken URL) — collapse it rather than guess.
+  if (/[\u0000-\u0020\u007f]/.test(s)) return '#';
+  if (/^https?:/i.test(s)) return s;
+  // data: is needed for the small-file / voice / compressed-photo
+  // fallbacks, but active-content types must never render as a link or
+  // media source: data:text/html and data:image/svg+xml can carry script.
+  if (/^data:(?:text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/javascript|application\/javascript)[;,]/i.test(s)) return '#';
+  return /^data:/i.test(s) ? s : '#';
 }
 
 // CSS url('...') context (profile/group/page/event covers): the value

@@ -16,6 +16,62 @@ export function isCloudinaryConfigured(cfg = CLOUDINARY_CONFIG) {
   return Boolean(cfg && cfg.cloudName && cfg.uploadPreset);
 }
 
+// --- Upload validation (security audit 2026-12-22) -------------------------
+// The unsigned preset is public by design, so these client checks are
+// defence-in-depth for honest users (the preset's own console settings
+// remain the server-side backstop): they stop an SVG/HTML/script file
+// being shared through MeetBook as a "photo" or chat attachment, and cap
+// image size (previously uncapped — a huge file burned the free
+// Cloudinary quota and the sender's mobile data).
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const MAX_MESSAGE_FILE_BYTES = 10 * 1024 * 1024;
+
+// Raster formats only. image/svg+xml is deliberately absent: SVG can
+// carry script and must never be stored/shared as a user photo.
+const SAFE_IMAGE_TYPES = new Set([
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif',
+  'image/bmp', 'image/heic', 'image/heif'
+]);
+
+// Extensions that execute or render as active content when the shared
+// link is opened. Documents/archives/media stay allowed.
+const BLOCKED_FILE_EXTS = new Set([
+  'html', 'htm', 'xhtml', 'shtml', 'svg', 'xml', 'js', 'mjs', 'cjs',
+  'exe', 'msi', 'dll', 'com', 'scr', 'bat', 'cmd', 'sh', 'ps1', 'vbs',
+  'wsf', 'hta', 'jar', 'apk', 'php', 'asp', 'aspx', 'jsp'
+]);
+const BLOCKED_FILE_TYPES = new Set([
+  'text/html', 'application/xhtml+xml', 'image/svg+xml',
+  'text/javascript', 'application/javascript', 'application/x-msdownload',
+  'application/x-executable', 'application/vnd.android.package-archive'
+]);
+
+function fileExt(name) {
+  const m = /\.([a-z0-9]+)$/i.exec(String(name || '').trim());
+  return m ? m[1].toLowerCase() : '';
+}
+
+// Returns an error string, or '' when the image may be uploaded.
+export function validateImageFile(file) {
+  if (!file) return 'Please choose an image file.';
+  if (Number(file.size) > MAX_IMAGE_BYTES) return 'That image is over the 10 MB limit.';
+  const type = String(file.type || '').toLowerCase();
+  if (!SAFE_IMAGE_TYPES.has(type)) return 'Please choose a JPG, PNG, GIF, WebP or similar photo file.';
+  if (BLOCKED_FILE_EXTS.has(fileExt(file.name))) return 'Please choose a JPG, PNG, GIF, WebP or similar photo file.';
+  return '';
+}
+
+// Returns an error string, or '' when the chat attachment may be uploaded.
+export function validateMessageFile(file) {
+  if (!file) return 'No file selected.';
+  if (Number(file.size) > MAX_MESSAGE_FILE_BYTES) return 'That file is over the 10 MB chat limit.';
+  const type = String(file.type || '').toLowerCase();
+  if (BLOCKED_FILE_TYPES.has(type) || BLOCKED_FILE_EXTS.has(fileExt(file.name))) {
+    return 'That file type cannot be shared for safety (web pages, scripts and apps are blocked).';
+  }
+  return '';
+}
+
 export function cloudinaryUploadUrl(cfg = CLOUDINARY_CONFIG) {
   return `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/upload`;
 }

@@ -61,7 +61,8 @@ describe('generateGeminiText', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [url, opts] = fetchImpl.mock.calls[0];
     expect(url).toContain(`models/${GEMINI_MODEL}:generateContent`);
-    expect(url).toContain('key=KEY123');
+    expect(url).not.toContain('key='); // key travels in a header, never the URL
+    expect(opts.headers['x-goog-api-key']).toBe('KEY123');
     expect(opts.method).toBe('POST');
     const body = JSON.parse(opts.body);
     expect(body.contents[0].parts[0].text).toContain('You are Nova');
