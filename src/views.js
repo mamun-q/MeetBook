@@ -6,7 +6,7 @@ import { botModel } from './gemini.js';
 import { cldImg } from './cloudinary.js';
 import { AI_PROVIDERS, providerById, resolveAiConfig, usageTotals } from './aiProviders.js';
 import { t } from './i18n.js';
-import { avatarHtml, userNameHtml, postCardHtml, emptyState, verifiedBadgeHtml, pageVerifiedBadgeHtml, isVerifiedUser } from './components.js';
+import { avatarHtml, userNameHtml, postCardHtml, emptyState, loadingHtml, verifiedBadgeHtml, pageVerifiedBadgeHtml, isVerifiedUser } from './components.js';
 import { icon, iconFill } from './icons.js';
 import { friendIdsOf, blockedIdsOf } from './store.js';
 import { firebaseReady } from './firebase.js';
@@ -588,7 +588,7 @@ export function groupView(d, meUser, groupId, opts = {}) {
   // group — the tier-2 slices may simply not have delivered it. Show
   // a loading state rather than a false "could not be found" that
   // flips away a moment later.
-  if (!group) return opts.loading ? emptyState('users-round', 'Loading…') : emptyState('users-round', 'This group could not be found.');
+  if (!group) return opts.loading ? loadingHtml() : emptyState('users-round', 'This group could not be found.');
   if (!canViewGroup(group, meUser.id)) {
     // Private group, not a member: show only the public metadata and the
     // join-request action — no posts, no member list.

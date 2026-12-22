@@ -5,7 +5,7 @@ import { firebaseReady, firebaseConfig } from './firebase.js';
 import { subscribe as storeSubscribe, mutate as demoMutate } from './store.js';
 import { setLocale, t } from './i18n.js';
 import { escapeHtml, uid as genId, timeAgo, storyBackgroundCss, normalisePoll, isStaff, canModerate, isAdminRole, accountStatus, analyticsSeries, seriesToCsv, recordClientError, messageSnippet, focusMovesWithinForm, createPressGate, PRESS_RENDER_BACKSTOP_MS, createLongPress, LONG_PRESS_MS, rsvpToastKey, isThreadPinned, pickScrollAnchor, anchoredScrollTop, threadRestoreMode, threadPinnedAfterScroll, safeMediaUrl } from './utils.js';
-import { toast, clearToasts, openModal, closeModal, confirmModal, adminActionModal, avatarHtml, postCardHtml, verifiedBadgeHtml, reactionButtonsHtml } from './components.js';
+import { toast, clearToasts, openModal, closeModal, confirmModal, adminActionModal, avatarHtml, postCardHtml, verifiedBadgeHtml, reactionButtonsHtml, loadingHtml } from './components.js';
 import { providerById } from './aiProviders.js';
 import { cldImg } from './cloudinary.js';
 import * as V from './views.js';
@@ -37,7 +37,7 @@ const appEl = document.getElementById('app');
 let authResolved = false;
 let authSessionSeen = false;
 let lastJoinCode = '';
-const BOOT_SPLASH_HTML = `<div class="boot-splash"><div class="boot-logo">M</div><div class="boot-sub">${t('taglineShort')}</div><div class="boot-spinner" aria-hidden="true"></div><div class="boot-skeleton" aria-hidden="true"><div class="skel-row"><div class="skel skel-avatar"></div><div class="skel skel-line short"></div></div><div class="skel skel-card"></div><div class="skel skel-line"></div><div class="skel skel-line short"></div></div></div>`;
+const BOOT_SPLASH_HTML = `<div class="boot-splash"><div class="boot-logo">M</div><div class="boot-sub">${t('taglineShort')}</div><div class="boot-skeleton" aria-hidden="true"><div class="skel-row"><div class="skel skel-avatar"></div><div class="skel skel-line short"></div></div><div class="skel skel-card"></div><div class="skel skel-line"></div><div class="skel skel-line short"></div></div></div>`;
 
 function parseRoute() {
   const hash = location.hash.replace(/^#\/?/, '');
@@ -299,7 +299,7 @@ export function render() {
       else if (adminViewsFailed) body = `<div class="page narrow"><div class="card empty-state"><p>Admin panel could not be loaded. Check your connection and try again.</p></div></div>`;
       else {
         void loadAdminViews().then(() => render(), () => render());
-        body = `<div class="page narrow"><div class="card empty-state"><div class="spinner" aria-hidden="true"></div></div></div>`;
+        body = `<div class="page narrow">${loadingHtml()}</div>`;
       }
       break;
     }
@@ -1114,6 +1114,60 @@ window.addEventListener('scroll', () => {
   }
 }, { passive: true });
 
+
+// ------------------------------------------------- busy-button guard
+// Loading UX (2026-12-22): a tapped mutating button / form submitter
+// shows an inline loading state and is disabled until the action
+// settles, so a slow network cannot turn double-taps into duplicate
+// posts/messages/requests. Only the button is blocked — the rest of
+// the screen stays scrollable and usable. Release signals: handle()/
+// engage() completion, any toast (validation errors included), the
+// button leaving the DOM (re-render), or a 20s backstop.
+const busyBtns = new Set();
+function releaseBusy(btn) {
+  if (!busyBtns.has(btn)) return;
+  busyBtns.delete(btn);
+  if (btn.isConnected) {
+    btn.disabled = false;
+    btn.classList.remove('btn-loading');
+    btn.removeAttribute('aria-busy');
+  }
+}
+function releaseAllBusy() { [...busyBtns].forEach(releaseBusy); }
+function markBusy(btn) {
+  if (!btn || btn.disabled || busyBtns.has(btn)) return false;
+  btn.disabled = true;
+  btn.classList.add('btn-loading');
+  btn.setAttribute('aria-busy', 'true');
+  busyBtns.add(btn);
+  setTimeout(() => releaseBusy(btn), 20000);
+  return true;
+}
+const MUTATING_ACTS = new Set(('send-request cancel-request accept-request reject-request remove-friend follow toggle-close-friend create-event delete-event rsvp delete-review create-group edit-group delete-group toggle-group-join approve-group-request reject-group-request remove-member create-page edit-page delete-page follow-page block delete-post delete-comment story-delete google-login logout vote-poll poll-vote toggle-pin save-post share conv-archive conv-mute conv-pin accept-msg-request group-remove-member group-leave unsend-message forward-to send-sticker send-location admin-user-suspend admin-user-unsuspend admin-user-ban admin-user-restore admin-user-verify admin-user-delete admin-content-delete-post admin-content-delete-comment bot-kill-switch bot-run-cycle bot-toggle bot-delete bot-memory-delete announcement-delete provider-toggle provider-key-remove provider-test ai-paid-toggle reset-demo create-invite').split(' '));
+document.addEventListener('click', (e) => {
+  const el = e.target.closest?.('[data-act]');
+  if (!el || !MUTATING_ACTS.has(el.dataset.act)) return;
+  if (el.disabled || busyBtns.has(el)) { e.preventDefault(); e.stopPropagation(); return; }
+  markBusy(el);
+}, true);
+document.addEventListener('submit', (e) => {
+  const form = e.target;
+  if (form.dataset.busy) { e.preventDefault(); e.stopPropagation(); return; }
+  form.dataset.busy = '1';
+  const btn = e.submitter || form.querySelector('button[type="submit"], button:not([type])');
+  markBusy(btn);
+  const clear = () => { delete form.dataset.busy; if (btn) releaseBusy(btn); };
+  // Validation errors toast synchronously-ish; success paths toast or
+  // re-render. Poll briefly for either, with the 20s backstop above.
+  let ticks = 0;
+  const iv = setInterval(() => {
+    ticks += 1;
+    if (!form.isConnected || !busyBtns.has(btn) || ticks > 40) { clearInterval(iv); clear(); }
+  }, 500);
+}, true);
+new MutationObserver(() => { if (busyBtns.size) setTimeout(releaseAllBusy, 350); })
+  .observe(document.getElementById('toast-root') || document.body, { childList: true });
+
 // ------------------------------------------------------------- helpers
 async function handle(promise, successMsg) {
   try {
@@ -1124,7 +1178,7 @@ async function handle(promise, successMsg) {
   } catch (err) {
     toast(err.message || 'Something went wrong.', 'error');
     return null;
-  }
+  } finally { releaseAllBusy(); }
 }
 
 // Engagement actions (like / react / save / poll vote) refresh ONLY the

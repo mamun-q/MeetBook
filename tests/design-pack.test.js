@@ -75,8 +75,8 @@ describe('design pack — boot skeleton', () => {
   it('both boot splashes render the skeleton (static index + JS splash)', () => {
     expect(indexHtml).toContain('boot-skeleton');
     expect(mainSrc).toContain('boot-skeleton');
-    // the original splash elements are preserved
-    expect(mainSrc).toContain('boot-spinner');
+    // loading UX 2026-12-22: skeleton only, boot spinner removed
+    expect(mainSrc).not.toContain('boot-spinner');
     expect(indexHtml).toContain('Loading MeetBook…');
   });
 });

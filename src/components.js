@@ -296,6 +296,12 @@ export function emptyState(iconName, text) {
   return `<div class="card empty-state"><div class="empty-icon">${glyph}</div><p class="muted">${escapeHtml(text)}</p></div>`;
 }
 
+// Skeleton loading (2026-12-22): feed-shaped placeholder cards instead
+// of a spinner, so the layout is visible while data lands and only the
+// loading region is occupied — the rest of the screen stays usable.
+// Opacity pulse only (cheap on low-end phones); aria-busy + visually
+// hidden text keep it announced for screen readers.
 export function loadingHtml(text = 'Loading…') {
-  return `<div class="card empty-state"><div class="spinner" aria-hidden="true"></div><p class="muted">${escapeHtml(text)}</p></div>`;
+  const card = `<div class="card skel-post" aria-hidden="true"><div class="skel-row"><div class="skel skel-avatar"></div><div class="skel-lines"><div class="skel skel-line short"></div><div class="skel skel-line tiny"></div></div></div><div class="skel skel-line"></div><div class="skel skel-line"></div><div class="skel skel-card"></div></div>`;
+  return `<div class="skel-list" role="status" aria-busy="true" aria-label="${escapeHtml(text)}"><span class="sr-only">${escapeHtml(text)}</span>${card}${card}</div>`;
 }
