@@ -294,19 +294,19 @@ describe('authView autocomplete', () => {
 // ------------------------------------------------------- (A) Super Admin badge
 describe('userNameHtml Super Admin badge', () => {
   it('superadmin renders a distinct gold Super Admin badge', () => {
-    const html = userNameHtml({ name: 'S', username: 's', role: 'superadmin' });
+    const html = userNameHtml({ name: 'S', username: 's', role: 'superadmin' }, { role: 'superadmin' });
     expect(html).toContain('badge-superadmin');
     expect(html).toContain('Super Admin');
     expect(html).not.toContain('badge-admin');
   });
   it('admin keeps the plain Admin badge', () => {
-    const html = userNameHtml({ name: 'A', username: 'a', role: 'admin' });
+    const html = userNameHtml({ name: 'A', username: 'a', role: 'admin' }, { role: 'admin' });
     expect(html).toContain('badge-admin');
     expect(html).not.toContain('badge-superadmin');
   });
   it('localizes both badges in Bangla', () => {
     setLocale('bn');
-    expect(userNameHtml({ name: 'S', username: 's', role: 'superadmin' })).toContain('সুপার অ্যাডমিন');
-    expect(userNameHtml({ name: 'A', username: 'a', role: 'admin' })).toContain('অ্যাডমিন');
+    expect(userNameHtml({ name: 'S', username: 's', role: 'superadmin' }, { role: 'superadmin' })).toContain('সুপার অ্যাডমিন');
+    expect(userNameHtml({ name: 'A', username: 'a', role: 'admin' }, { role: 'admin' })).toContain('অ্যাডমিন');
   });
 });

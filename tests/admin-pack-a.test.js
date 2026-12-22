@@ -98,12 +98,21 @@ describe('verified badge rendering', () => {
     expect(userNameHtml({ name: 'A', username: 'a', verified: false })).not.toContain('badge-verified');
   });
 
+  it('role labels are hidden from ordinary users, shown to admins', () => {
+    const sup = { name: 'S', username: 's', role: 'superadmin' };
+    expect(userNameHtml(sup)).not.toContain('badge-superadmin');
+    expect(userNameHtml(sup, { role: 'user' })).not.toContain('Super Admin');
+    expect(userNameHtml(sup, { role: 'moderator' })).not.toContain('badge-superadmin');
+    expect(userNameHtml(sup, { role: 'admin' })).toContain('badge-superadmin');
+    expect(userNameHtml({ name: 'A', username: 'a', role: 'admin' }, { role: 'user' })).not.toContain('badge-admin');
+  });
+
   it('superadmins get their own Super Admin badge; admins keep Admin', () => {
-    const superHtml = userNameHtml({ name: 'S', username: 's', role: 'superadmin' });
+    const superHtml = userNameHtml({ name: 'S', username: 's', role: 'superadmin' }, { role: 'superadmin' });
     expect(superHtml).toContain('badge-superadmin');
     expect(superHtml).toContain('Super Admin');
     expect(superHtml).not.toContain('badge-admin');
-    const adminHtml = userNameHtml({ name: 'A', username: 'a', role: 'admin' });
+    const adminHtml = userNameHtml({ name: 'A', username: 'a', role: 'admin' }, { role: 'admin' });
     expect(adminHtml).toContain('badge-admin');
     expect(adminHtml).toContain('Admin');
     expect(adminHtml).not.toContain('badge-superadmin');

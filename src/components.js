@@ -108,7 +108,18 @@ function verifiedBadgeSpan() {
   return `<span class="verified-badge badge-verified" role="img" aria-label="${label}" title="${label}">${iconFill('badge-check')}</span>`;
 }
 
-export function userNameHtml(user) {
+// Role labels (Super Admin / Admin) are staff-only information
+// (Limon, 2026-12-22): ordinary users never see them next to names.
+// main.js registers the signed-in viewer on every render; the safe
+// default (no viewer / ordinary viewer) hides the labels. Admins and
+// superadmins still see them, including on their own name.
+let badgeViewer = null;
+export function setBadgeViewer(viewer) { badgeViewer = viewer || null; }
+export function canSeeRoleBadges(viewer = badgeViewer) {
+  return Boolean(viewer) && !viewer.isBot && (viewer.role === 'admin' || viewer.role === 'superadmin');
+}
+
+export function userNameHtml(user, viewer = badgeViewer) {
   if (!user) return '<span class="muted">Unknown user</span>';
   // Badges are joined with explicit spaces — concatenated badge spans
   // with nothing between them render (and extract) as one run-on word.
@@ -120,8 +131,8 @@ export function userNameHtml(user) {
   // panel, which renders its own markup.
   const badges = [
     isVerifiedUser(user) ? verifiedBadgeSpan() : '',
-    user.role === 'superadmin' ? `<span class="badge badge-superadmin" title="${t('roleSuperadmin')}">${iconFill('crown')} ${t('roleSuperadmin')}</span>` : '',
-    user.role === 'admin' ? `<span class="badge badge-admin">${t('roleAdmin')}</span>` : ''
+    canSeeRoleBadges(viewer) && user.role === 'superadmin' ? `<span class="badge badge-superadmin" title="${t('roleSuperadmin')}">${iconFill('crown')} ${t('roleSuperadmin')}</span>` : '',
+    canSeeRoleBadges(viewer) && user.role === 'admin' ? `<span class="badge badge-admin">${t('roleAdmin')}</span>` : ''
   ].filter(Boolean).join(' ');
   return `<span class="user-name">${escapeHtml(user.name)}${badges ? ` ${badges}` : ''}</span>`;
 }

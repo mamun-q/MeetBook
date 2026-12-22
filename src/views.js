@@ -668,7 +668,7 @@ export function groupView(d, meUser, groupId, opts = {}) {
       ${(group.members || []).map((id) => {
         const u = byId[id];
         if (!u) return '';
-        return `<div class="row gap-sm">${avatarHtml(u, 36)}<a class="grow" href="#/profile/${escapeHtml(u.id)}">${escapeHtml(u.name)}</a>${verifiedBadgeHtml(u)}${id === group.createdBy ? ` <span class="badge badge-admin">${t('roleAdmin')}</span>` : ''}${isCreator && id !== group.createdBy ? `<button class="btn btn-ghost btn-sm" data-act="remove-member" data-group="${escapeHtml(group.id)}" data-id="${id}">Remove</button>` : ''}</div>`;
+        return `<div class="row gap-sm">${avatarHtml(u, 36)}<a class="grow" href="#/profile/${escapeHtml(u.id)}">${escapeHtml(u.name)}</a>${verifiedBadgeHtml(u)}${id === group.createdBy && (isAdminRole(meUser) || meUser.id === id) ? ` <span class="badge badge-admin">${t('roleAdmin')}</span>` : ''}${isCreator && id !== group.createdBy ? `<button class="btn btn-ghost btn-sm" data-act="remove-member" data-group="${escapeHtml(group.id)}" data-id="${id}">Remove</button>` : ''}</div>`;
       }).join('')}
     </div>
   </div>`;

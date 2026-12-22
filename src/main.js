@@ -5,7 +5,7 @@ import { firebaseReady, firebaseConfig } from './firebase.js';
 import { subscribe as storeSubscribe, mutate as demoMutate } from './store.js';
 import { setLocale, t } from './i18n.js';
 import { escapeHtml, uid as genId, timeAgo, storyBackgroundCss, normalisePoll, isStaff, canModerate, isAdminRole, accountStatus, analyticsSeries, seriesToCsv, recordClientError, messageSnippet, focusMovesWithinForm, createPressGate, PRESS_RENDER_BACKSTOP_MS, createLongPress, LONG_PRESS_MS, rsvpToastKey, isThreadPinned, pickScrollAnchor, anchoredScrollTop, threadRestoreMode, threadPinnedAfterScroll, safeMediaUrl } from './utils.js';
-import { toast, clearToasts, openModal, closeModal, confirmModal, adminActionModal, avatarHtml, postCardHtml, verifiedBadgeHtml, reactionButtonsHtml, loadingHtml } from './components.js';
+import { toast, clearToasts, openModal, closeModal, confirmModal, adminActionModal, avatarHtml, postCardHtml, verifiedBadgeHtml, reactionButtonsHtml, loadingHtml, setBadgeViewer } from './components.js';
 import { providerById } from './aiProviders.js';
 import { cldImg } from './cloudinary.js';
 import * as V from './views.js';
@@ -49,6 +49,7 @@ function parseRoute() {
 
 function me() {
   const u = api.me();
+  setBadgeViewer(u); // role badges render only for admin viewers
   if (!u) return u;
   // Own-email displays (Settings account card, Admin health row, the
   // change-password reset) read user.email — source it from the Auth
