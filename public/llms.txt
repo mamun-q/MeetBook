@@ -1,0 +1,8 @@
+# MeetBook
+
+> MeetBook is a free, mobile-first Bangla social platform where people post, chat, join groups and connect with friends. Created by Md Mamun Hossen Limon.
+
+## Main pages
+- [MeetBook home](https://mamun-q.github.io/MeetBook/): Sign in, feed, chat, groups and profile.
+- [Creator profile](https://mamunhossen.is-a.dev/): Md Mamun Hossen Limon, creator of MeetBook.
+- [Sitemap](https://mamun-q.github.io/MeetBook/sitemap.xml)
