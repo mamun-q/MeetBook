@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://ouyuijpxhhvtnxnvavza.supabase.co wss://ouyuijpxhhvtnxnvavza.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>MFA চালু করো — MeetBook</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif;background:#0b1220;color:#e8eef7}
+  main{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:24px;margin:8px 0 4px} .sub{color:#9fb0c3;font-size:14px;line-height:1.6}
+  .card{background:#131c2e;border:1px solid #24334d;border-radius:16px;padding:18px;margin-top:16px}
+  .step{font-weight:700;margin:0 0 8px} p{line-height:1.65;font-size:15px}
+  button{width:100%;padding:14px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.55} button.ghost{background:#1e2a42;color:#cfe0f5;margin-top:10px}
+  button.danger{background:#7f1d1d}
+  input{width:100%;padding:13px;border-radius:12px;border:1px solid #33465f;background:#0b1220;color:#fff;font-size:16px;margin:6px 0 12px}
+  input.code{font-size:26px;letter-spacing:8px;text-align:center}
+  label{font-size:14px;color:#cfe0f5}
+  #qr{width:240px;height:240px;background:#fff;border-radius:12px;padding:8px;display:block;margin:12px auto}
+  .secret{word-break:break-all;background:#0b1220;border:1px dashed #3b5878;border-radius:12px;padding:12px;font-family:monospace;font-size:15px;text-align:center}
+  .msg{border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px;line-height:1.6;display:none}
+  .msg.ok{display:block;background:#052e1b;color:#86efac;border:1px solid #166534}
+  .msg.err{display:block;background:#3b0a0a;color:#fca5a5;border:1px solid #7f1d1d}
+  .msg.info{display:block;background:#172554;color:#bfdbfe;border:1px solid #1d4ed8}
+  a{color:#93c5fd} .hidden{display:none} .small{font-size:13px;color:#9fb0c3}
+</style>
+</head>
+<body>
+<main>
+  <h1>MFA চালু করো — MeetBook</h1>
+  <p class="sub">Authenticator app (Google Authenticator / Microsoft Authenticator) দিয়ে তোমার admin account-এ দ্বিতীয় তালা বসবে। Password কখনো chat-এ দেবে না — লাগলে শুধু এই page-এই লিখবে।</p>
+
+  <div id="msg" class="msg"></div>
+
+  <section class="card" id="loginCard">
+    <p class="step">ধাপ ১ — Login যাচাই</p>
+    <p id="sessionInfo">যাচাই করছি…</p>
+    <div id="loginForm" class="hidden">
+      <p class="small">সবচেয়ে সহজ: আগে <a href="./">MeetBook</a>-এ স্বাভাবিকভাবে login করে তারপর এই page আবার খোলো — login নিজে থেকেই পেয়ে যাবে। অথবা এখানেই login করো:</p>
+      <label>ইমেইল</label>
+      <input id="email" type="email" autocomplete="username" inputmode="email">
+      <label>Password</label>
+      <input id="password" type="password" autocomplete="current-password">
+      <div id="turnstileBox" style="margin:8px 0"></div>
+      <button id="loginBtn" type="button">Login করো</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="enrollCard">
+    <p class="step">ধাপ ২ — Authenticator app-এ যোগ করো</p>
+    <div id="enrollStart">
+      <p>নিচের button চাপলে QR code আর setup key আসবে। একই ফোনে QR scan করা যায় না, তাই <b>setup key copy করে</b> authenticator app-এ “Enter a setup key” দিয়ে বসাবে, অথবা “Authenticator app-এ খোলো” link-এ tap করবে।</p>
+      <button id="enrollBtn" type="button">QR code তৈরি করো</button>
+    </div>
+    <div id="enrollShow" class="hidden">
+      <img id="qr" alt="MFA QR code">
+      <p class="small" style="text-align:center">অন্য ফোন থাকলে এই QR scan করো। একই ফোন হলে নিচের key copy করো:</p>
+      <div class="secret" id="secretText"></div>
+      <button id="copyBtn" type="button" class="ghost">Setup key copy করো</button>
+      <a id="otpLink" href="#"><button type="button" class="ghost">Authenticator app-এ খোলো</button></a>
+      <p class="step" style="margin-top:18px">ধাপ ৩ — ৬ অঙ্কের code দাও</p>
+      <p class="small">Authenticator app-এ MeetBook নামে যে ৬ অঙ্কের code দেখাচ্ছে সেটা এখানে লিখে নিশ্চিত করো। এই code না দিলে MFA চালু হবে না।</p>
+      <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------">
+      <button id="verifyBtn" type="button">Code দিয়ে MFA চালু করো</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="doneCard">
+    <p class="step">MFA চালু আছে</p>
+    <p id="doneInfo"></p>
+    <div id="stepUp" class="hidden">
+      <p class="small">এই session এখনো শুধু password দিয়ে ঢোকা (AAL1)। Authenticator-এর code দিলে session AAL2 হবে:</p>
+      <input id="stepCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------">
+      <button id="stepBtn" type="button">Code দিয়ে যাচাই করো</button>
+    </div>
+    <button id="unenrollBtn" type="button" class="danger" style="margin-top:12px">MFA বন্ধ করো</button>
+  </section>
+
+  <p class="small" style="margin-top:16px">সতর্কতা: authenticator app মুছে ফেললে বা ফোন হারালে code পাবে না। App-এর backup/transfer সুবিধা চালু রেখো। MeetBook আর AddaBook-এর code আলাদা — দুটোতেই আলাদা করে চালু করতে হবে।</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script>
+var SITE = 'MeetBook';
+var sb = supabase.createClient('https://ouyuijpxhhvtnxnvavza.supabase.co', 'sb_publishable_-hldx2wyXfAjxFLAZf4sHA_uu72VfTn');
+var pendingFactorId = null;
+var verifiedFactorId = null;
+var turnstileToken = '';
+
+function $(id){ return document.getElementById(id); }
+function showMsg(kind, text){ var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; }
+function busy(btn, on, label){ btn.disabled = on; if (label) btn.textContent = label; }
+
+function loadTurnstile(){
+  if (window.turnstile) { renderTurnstile(); return; }
+  var s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  s.onload = renderTurnstile;
+  document.head.appendChild(s);
+}
+function renderTurnstile(){
+  if (!window.turnstile || $('turnstileBox').dataset.ready) return;
+  $('turnstileBox').dataset.ready = '1';
+  window.turnstile.render('#turnstileBox', {
+    sitekey: '0x4AAAAAAG0TQ5QSYhMY75Uz', language: 'bn',
+    callback: function(t){ turnstileToken = t || ''; },
+    'expired-callback': function(){ turnstileToken = ''; }
+  });
+}
+
+async function refresh(){
+  var res = await sb.auth.getSession();
+  var session = res.data && res.data.session;
+  if (!session) {
+    $('sessionInfo').textContent = 'এখনো login করা নেই।';
+    $('loginForm').classList.remove('hidden');
+    $('enrollCard').classList.add('hidden');
+    $('doneCard').classList.add('hidden');
+    loadTurnstile();
+    return;
+  }
+  $('loginForm').classList.add('hidden');
+  $('sessionInfo').textContent = 'Login করা আছে: ' + (session.user.email || session.user.id);
+  var lf = await sb.auth.mfa.listFactors();
+  if (lf.error) { showMsg('err', 'MFA তথ্য আনা যায়নি: ' + lf.error.message); return; }
+  var totp = (lf.data && lf.data.totp) || [];
+  var verified = totp.filter(function(f){ return f.status === 'verified'; })[0];
+  if (verified) {
+    verifiedFactorId = verified.id;
+    $('enrollCard').classList.add('hidden');
+    $('doneCard').classList.remove('hidden');
+    var aal = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    var level = aal.data && aal.data.currentLevel;
+    $('doneInfo').textContent = SITE + '-এ MFA চালু আছে। এই session-এর স্তর: ' + (level || 'অজানা') + '।';
+    if (level !== 'aal2') $('stepUp').classList.remove('hidden');
+    else $('stepUp').classList.add('hidden');
+  } else {
+    verifiedFactorId = null;
+    $('doneCard').classList.add('hidden');
+    $('enrollCard').classList.remove('hidden');
+  }
+}
+
+$('loginBtn').addEventListener('click', async function(){
+  var btn = $('loginBtn'); busy(btn, true, 'Login হচ্ছে…');
+  var opts = turnstileToken ? { captchaToken: turnstileToken } : undefined;
+  var res = await sb.auth.signInWithPassword({
+    email: $('email').value.trim(), password: $('password').value, options: opts
+  });
+  busy(btn, false, 'Login করো');
+  if (res.error) { showMsg('err', 'Login হয়নি: ' + res.error.message); return; }
+  $('password').value = '';
+  showMsg('ok', 'Login হয়েছে। এবার ধাপ ২-এ যাও।');
+  refresh();
+});
+
+$('enrollBtn').addEventListener('click', async function(){
+  var btn = $('enrollBtn'); busy(btn, true, 'তৈরি হচ্ছে…');
+  // Remove any half-finished (unverified) factor first so a retry never
+  // collides with a leftover enrollment.
+  var lf = await sb.auth.mfa.listFactors();
+  var totp = (lf.data && lf.data.totp) || [];
+  for (var i = 0; i < totp.length; i++) {
+    if (totp[i].status !== 'verified') {
+      try { await sb.auth.mfa.unenroll({ factorId: totp[i].id }); } catch (e) {}
+    }
+  }
+  var res = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: SITE + ' admin' });
+  busy(btn, false, 'QR code তৈরি করো');
+  if (res.error) { showMsg('err', 'QR তৈরি হয়নি: ' + res.error.message); return; }
+  pendingFactorId = res.data.id;
+  $('qr').src = res.data.totp.qr_code;
+  $('secretText').textContent = res.data.totp.secret;
+  $('otpLink').href = res.data.totp.uri;
+  $('enrollStart').classList.add('hidden');
+  $('enrollShow').classList.remove('hidden');
+  showMsg('info', 'QR/key তৈরি। Authenticator app-এ যোগ করে ৬ অঙ্কের code-টা নিচে দাও।');
+});
+
+$('copyBtn').addEventListener('click', async function(){
+  try {
+    await navigator.clipboard.writeText($('secretText').textContent.trim());
+    showMsg('ok', 'Setup key copy হয়েছে। Authenticator app-এ “Enter a setup key” দিয়ে paste করো, account নাম দাও ' + SITE + '।');
+  } catch (e) {
+    showMsg('info', 'Copy হয়নি — key-টা নিজে লিখে নাও: ' + $('secretText').textContent.trim());
+  }
+});
+
+async function challengeAndVerify(factorId, code){
+  var ch = await sb.auth.mfa.challenge({ factorId: factorId });
+  if (ch.error) return ch;
+  return sb.auth.mfa.verify({ factorId: factorId, challengeId: ch.data.id, code: code });
+}
+
+$('verifyBtn').addEventListener('click', async function(){
+  var code = $('code').value.trim();
+  if (!pendingFactorId) { showMsg('err', 'আগে QR code তৈরি করো।'); return; }
+  if (!/^\d{6}$/.test(code)) { showMsg('err', '৬ অঙ্কের code ঠিকমতো লিখো।'); return; }
+  var btn = $('verifyBtn'); busy(btn, true, 'যাচাই হচ্ছে…');
+  var res = await challengeAndVerify(pendingFactorId, code);
+  busy(btn, false, 'Code দিয়ে MFA চালু করো');
+  if (res.error) { showMsg('err', 'Code মেলেনি: ' + res.error.message + ' — app-এর নতুন code দিয়ে আবার চেষ্টা করো।'); return; }
+  pendingFactorId = null;
+  showMsg('ok', 'হয়ে গেছে! ' + SITE + '-এ MFA চালু হলো।');
+  refresh();
+});
+
+$('stepBtn').addEventListener('click', async function(){
+  var code = $('stepCode').value.trim();
+  if (!/^\d{6}$/.test(code)) { showMsg('err', '৬ অঙ্কের code ঠিকমতো লিখো।'); return; }
+  var btn = $('stepBtn'); busy(btn, true, 'যাচাই হচ্ছে…');
+  var res = await challengeAndVerify(verifiedFactorId, code);
+  busy(btn, false, 'Code দিয়ে যাচাই করো');
+  if (res.error) { showMsg('err', 'Code মেলেনি: ' + res.error.message); return; }
+  showMsg('ok', 'যাচাই হয়েছে — session এখন AAL2।');
+  refresh();
+});
+
+$('unenrollBtn').addEventListener('click', async function(){
+  if (!confirm(SITE + '-এর MFA বন্ধ করে দেবে?')) return;
+  var res = await sb.auth.mfa.unenroll({ factorId: verifiedFactorId });
+  if (res.error) { showMsg('err', 'বন্ধ করা যায়নি: ' + res.error.message + ' — আগে code দিয়ে AAL2 যাচাই করো।'); return; }
+  showMsg('ok', SITE + '-এর MFA বন্ধ হয়েছে।');
+  refresh();
+});
+
+refresh();
+</script>
+</body>
+</html>
