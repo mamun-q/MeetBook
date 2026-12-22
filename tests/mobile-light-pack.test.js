@@ -28,7 +28,7 @@ describe('mobile light pack — block placement', () => {
     const topbar = ruleIn(desktop, /\.topbar \{[^}]*\}/);
     expect(topbar).toContain('blur(var(--glass-blur))');
     const nav = (desktop.match(/\.bottom-nav \{[^}]*\}/g) || []).find((r) => r.includes('position: fixed')) || '';
-    expect(nav).toContain('blur(var(--glass-blur))');
+    expect(nav).not.toContain('backdrop-filter'); // pill nav solid everywhere
     // desktop shadow tokens keep their layered values
     expect(desktop).toContain('--shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.05), 0 6px 16px rgba(16,24,40,.03);');
   });
@@ -41,7 +41,7 @@ describe('mobile light pack — solid bars, no re-blur while scrolling', () => {
     expect(topbar).toContain('background: var(--header-bg)');
     const nav = ruleIn(light, /\.bottom-nav \{[^}]*\}/);
     expect(nav).toContain('backdrop-filter: none');
-    expect(nav).toContain('background: var(--header-bg)');
+    expect(nav).toContain('background: #23262d');
   });
 
   it('header background token goes fully opaque on mobile, light + dark', () => {

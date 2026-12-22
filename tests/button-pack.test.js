@@ -150,11 +150,14 @@ describe('button pack — tabs, chips, icon buttons, action bar, bottom nav', ()
     expect(list).toContain('overflow-x: hidden');
   });
 
-  it('bottom-nav active item gets a tinted pill behind the icon (old 3px bar gone)', () => {
-    const pill = rule(/\.bottom-nav-item\.active::before \{[^}]*\}/);
-    expect(pill).toContain('background: var(--btn-tint)');
-    expect(pill).toContain('border-radius: var(--radius-pill)');
-    expect(pill).not.toContain('height: 3px');
+  it('floating pill nav: dark solid pill, pink active, sliding indicator', () => {
+    const nav = rule(/\.bottom-nav \{[^}]*position: fixed[^}]*\}/);
+    expect(nav).toContain('background: #23262d');
+    expect(nav).toContain('border-radius: 999px');
+    expect(nav).not.toContain('backdrop-filter');
+    const ind = rule(/\.bottom-nav-ind \{[^}]*\}/);
+    expect(ind).toContain('transition: transform');
+    expect(css).toContain('.bottom-nav-item.active { color: #fb7185;');
     // shell clearance + safe-area rules the indicator must not break
     expect(css).toContain('padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px))');
     expect(css).toContain('.bottom-nav-label { font-size: .68rem; font-weight: 600; }');

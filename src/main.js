@@ -190,11 +190,15 @@ function headerHtml(d, user) {
 // Mobile-only bottom navigation (CSS hides it above 720px, where the topbar
 // and left rail already provide navigation). Mirrors the topnav's icons,
 // badges and destinations, with a text label under each icon.
+let bottomNavIndex = 0;
+let bottomNavPrevIndex = null;
 function bottomNavHtml(d, user, route, seg) {
   const un = unreadCount(d, user);
   const um = unreadMsgCount(d, user);
-  const item = (href, icon, label, active, badge = 0) => `<a class="bottom-nav-item ${active ? 'active' : ''}" href="${href}">${icon}${badge ? `<span class="nav-badge">${badge}</span>` : ''}<span class="bottom-nav-label">${label}</span></a>`;
-  return `<nav class="bottom-nav" aria-label="Primary">
+  const item = (href, icon, label, active, badge = 0) => `<a class="bottom-nav-item ${active ? 'active' : ''}" href="${href}"${active ? ' aria-current="page"' : ''}>${icon}${badge ? `<span class="nav-badge">${badge}</span>` : ''}<span class="bottom-nav-label">${label}</span></a>`;
+  const actives = [route === '', route === 'friends', route === 'groups' || route === 'group', route === 'pages' || route === 'page', route === 'messages', route === 'notifications', route === 'profile' && seg[1] === user.id];
+  bottomNavIndex = Math.max(0, actives.indexOf(true));
+  return `<nav class="bottom-nav" aria-label="Primary"><span class="bottom-nav-ind" aria-hidden="true"></span>
     ${item('#/', icon('home'), t('home'), route === '')}
     ${item('#/friends', icon('users'), t('friends'), route === 'friends')}
     ${item('#/groups', icon('users-round'), t('groups'), route === 'groups' || route === 'group')}
@@ -317,6 +321,16 @@ export function render() {
     <div class="shell">${body}</div>
     <footer class="footer muted small">${escapeHtml(brand)} · ${t('taglineShort')} · <a href="#/help">${t('help')}</a> · <a href="#/terms">${t('termsOfService')}</a> · <a href="#/privacy">${t('privacyPolicy')}</a> · <a href="#/guidelines">${t('communityGuidelines')}</a></footer>
     ${bottomNavHtml(d, user, route, seg)}`;
+  // Slide the pill-nav indicator from the previous tab to the new one
+  // (DOM is rebuilt each render, so animate transform manually).
+  const navInd = appEl.querySelector('.bottom-nav-ind');
+  if (navInd) {
+    const from = bottomNavPrevIndex === null ? bottomNavIndex : bottomNavPrevIndex;
+    navInd.style.transition = 'none';
+    navInd.style.transform = `translateX(${from * 100}%)`;
+    requestAnimationFrame(() => { navInd.style.transition = ''; navInd.style.transform = `translateX(${bottomNavIndex * 100}%)`; });
+    bottomNavPrevIndex = bottomNavIndex;
+  }
 
   // Keep an open post ••• menu open across the re-render (realtime
   // updates rebuild the DOM roughly every few seconds).

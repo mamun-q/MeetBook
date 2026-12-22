@@ -53,7 +53,7 @@ describe('design pack — smoothness (light glass, short motion)', () => {
     const topbar = css.match(/\.topbar \{[^}]*\}/)?.[0] || '';
     expect(topbar).toContain('blur(var(--glass-blur))');
     const nav = (css.match(/\.bottom-nav \{[^}]*\}/g) || []).find((r) => r.includes('position: fixed')) || '';
-    expect(nav).toContain('blur(var(--glass-blur))');
+    expect(nav).not.toContain('backdrop-filter'); // floating pill is solid, no blur
   });
 
   it('auth card and toast carry no backdrop-filter (solid surfaces)', () => {
