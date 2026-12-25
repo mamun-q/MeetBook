@@ -4,13 +4,15 @@ import * as api from './api.js';
 import { firebaseReady, firebaseConfig } from './firebase.js';
 import { subscribe as storeSubscribe, mutate as demoMutate } from './store.js';
 import { setLocale, t } from './i18n.js';
-import { escapeHtml, uid as genId, timeAgo, storyBackgroundCss, normalisePoll, isStaff, canModerate, isAdminRole, accountStatus, analyticsSeries, seriesToCsv, recordClientError, messageSnippet, focusMovesWithinForm, createPressGate, PRESS_RENDER_BACKSTOP_MS, createLongPress, LONG_PRESS_MS, rsvpToastKey, isThreadPinned, pickScrollAnchor, anchoredScrollTop, threadRestoreMode, threadPinnedAfterScroll, safeMediaUrl } from './utils.js';
+import { escapeHtml, uid as genId, timeAgo, storyBackgroundCss, normalisePoll, isStaff, canModerate, isAdminRole, accountStatus, analyticsSeries, seriesToCsv, messageSnippet, focusMovesWithinForm, createPressGate, PRESS_RENDER_BACKSTOP_MS, createLongPress, LONG_PRESS_MS, rsvpToastKey, isThreadPinned, pickScrollAnchor, anchoredScrollTop, threadRestoreMode, threadPinnedAfterScroll, safeMediaUrl } from './utils.js';
 import { toast, clearToasts, openModal, closeModal, confirmModal, adminActionModal, avatarHtml, postCardHtml, verifiedBadgeHtml, reactionButtonsHtml, loadingHtml, setBadgeViewer } from './components.js';
 import { providerById } from './aiProviders.js';
 import { cldImg } from './cloudinary.js';
 import * as V from './views.js';
 import { icon } from './icons.js';
 import { mountTurnstile, getTurnstileToken, resetTurnstile, TURNSTILE_MISSING_MSG } from './turnstile.js';
+import { flags } from './flags.js';
+import { installErrorTracking } from './errorTracking.js';
 
 // ------------------------------------------------------------- preferences
 const PREF_KEY = 'meetbook_prefs_v1';
@@ -1652,7 +1654,23 @@ document.addEventListener('click', async (e) => {
       modal.querySelector('[data-close]').onclick = closeModal;
       break;
     }
-    case 'delete-post': if (await confirmModal('Delete post?', 'This post and its comments will be removed.')) await handle(api.deletePost(postId), 'Post deleted.'); break;
+    case 'delete-post': {
+      // Undo window (production checklist #8): hide the card at once,
+      // delete for real after 6s unless Undo is tapped. Closing the tab
+      // inside the window keeps the post — the safe side to fail on.
+      if (!flags.undoDelete) {
+        if (await confirmModal('Delete post?', 'This post and its comments will be removed.')) await handle(api.deletePost(postId), 'Post deleted.');
+        break;
+      }
+      const card = document.querySelector(`article[data-post="${CSS.escape(postId)}"]`);
+      if (card) card.style.display = 'none';
+      const timer = setTimeout(() => { handle(api.deletePost(postId), 'Post deleted.'); }, 6000);
+      toast('Post deleted.', 'info', {
+        actionLabel: 'Undo', duration: 6000,
+        onAction: () => { clearTimeout(timer); if (card) card.style.display = ''; render(); }
+      });
+      break;
+    }
     case 'report-post': {
       const modal = openModal(V.reportFormHtml('post', postId));
       modal.querySelector('[data-close]').onclick = closeModal;
@@ -2606,11 +2624,11 @@ document.addEventListener('focusout', (e) => {
   stopTyping();
 });
 
-// Client error collector (Pack C): keep the last 10 uncaught errors
-// on this device (utils.recordClientError, localStorage) so the admin
-// System Health page can show what the client actually hit. Nothing
-// is transmitted anywhere.
-window.addEventListener('error', (e) => { recordClientError(e.message || 'Unknown error'); });
+// Client error collector (Pack C + production checklist #13): keep the
+// last 10 uncaught errors on this device (utils.recordClientError,
+// localStorage) for the admin System Health page, and beacon a deduped,
+// capped copy to the insert-only client_errors table (errorTracking.js).
+installErrorTracking();
 
 // ------------------------------------------------------------- PWA
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; softRender(); });

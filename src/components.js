@@ -4,12 +4,23 @@ import { cldImg } from './cloudinary.js';
 import { t } from './i18n.js';
 import { icon, iconFill, hasIcon } from './icons.js';
 
-export function toast(message, type = 'info') {
+export function toast(message, type = 'info', opts = {}) {
   const root = document.getElementById('toast-root');
   if (!root) return;
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
   el.textContent = message;
+  // Optional action button (e.g. Undo on delete — production checklist
+  // #8). The button is a real <button> so it stays tappable on phones;
+  // clicking it runs the callback once and dismisses the toast.
+  if (opts.actionLabel && typeof opts.onAction === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = opts.actionLabel;
+    btn.onclick = () => { el.remove(); opts.onAction(); };
+    el.appendChild(btn);
+  }
   // Creation stamp: clearToasts(minAgeMs) spares younger toasts, so a
   // toast raised by an action that itself navigates (login, logout,
   // register — handle() toasts, then the branch sets location.hash)
@@ -17,7 +28,7 @@ export function toast(message, type = 'info') {
   el.dataset.at = String(Date.now());
   root.appendChild(el);
   setTimeout(() => el.classList.add('show'), 10);
-  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, 3600);
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, opts.duration || 3600);
 }
 
 // Drop visible toasts — called on route change so a toast from one
